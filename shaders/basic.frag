@@ -1,6 +1,6 @@
 #version 300 es
 // basic.frag — STUDENT FILE. Decides the color of each pixel.
-// Right now: the texture color only, with no lighting at all.
+// Textures each pixel and shades it with ambient and Phong lighting.
 precision highp float;
 
 in vec2 vTexCoord;
@@ -11,6 +11,17 @@ uniform sampler2D uTexture;
 uniform bool uHasTexture;     // false if the model has no texture coordinates
 uniform vec3 uFallbackColor;  // used when uHasTexture is false
 uniform float uTime;          // seconds, wraps around every 1000 s (see main.js)
+uniform vec3 uCameraPosition;
+uniform vec3 uDirectionalLightDirection;
+uniform vec3 uDirectionalLightColor;
+uniform float uDirectionalLightIntensity;
+uniform vec3 uPointLightPosition;
+uniform vec3 uPointLightColor;
+uniform float uPointLightIntensity;
+uniform vec3 uAmbientLight;
+uniform vec3 uMaterialSpecular;
+uniform float uShininess;
+uniform bool uLightingEnabled;
 
 out vec4 fragColor;
 
@@ -19,7 +30,40 @@ void main() {
   //  else a fallback color
   vec3 baseColor = uHasTexture ? texture(uTexture, vTexCoord).rgb : uFallbackColor;
 
-  // TODO (lighting, texturing, material)
+  if (!uLightingEnabled) {
+    fragColor = vec4(baseColor, 1.0);
+    return;
+  }
 
-  fragColor = vec4(baseColor, 1.0);
+  vec3 normal = normalize(vWorldNormal);
+  vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
+  vec3 color = baseColor * uAmbientLight;
+
+  // Direction points from the surface toward the directional light.
+  vec3 directionalDirection = normalize(uDirectionalLightDirection);
+  float directionalDiffuse = max(dot(normal, directionalDirection), 0.0);
+  vec3 directionalReflection = reflect(-directionalDirection, normal);
+  float directionalSpecular = directionalDiffuse > 0.0
+    ? pow(max(dot(viewDirection, directionalReflection), 0.0), uShininess)
+    : 0.0;
+  vec3 directionalRadiance = uDirectionalLightIntensity * uDirectionalLightColor;
+  color += baseColor * directionalRadiance * directionalDiffuse;
+  color += uMaterialSpecular * directionalRadiance * directionalSpecular;
+
+  vec3 pointOffset = uPointLightPosition - vWorldPosition;
+  float pointDistance = length(pointOffset);
+  vec3 pointDirection = pointOffset / max(pointDistance, 0.0001);
+  float pointDiffuse = max(dot(normal, pointDirection), 0.0);
+  vec3 pointReflection = reflect(-pointDirection, normal);
+  float pointSpecular = pointDiffuse > 0.0
+    ? pow(max(dot(viewDirection, pointReflection), 0.0), uShininess)
+    : 0.0;
+  float pointAttenuation = 1.0 / (
+    1.0 + 0.14 * pointDistance + 0.07 * pointDistance * pointDistance
+  );
+  vec3 pointRadiance = pointAttenuation * uPointLightIntensity * uPointLightColor;
+  color += baseColor * pointRadiance * pointDiffuse;
+  color += uMaterialSpecular * pointRadiance * pointSpecular;
+
+  fragColor = vec4(color, 1.0);
 }

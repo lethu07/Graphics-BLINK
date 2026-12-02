@@ -19,7 +19,7 @@ const { mat3, mat4 } = glMatrix;
 // Each entry in the model dropdown (index.html) must have a matching key here.
 const MODELS = {
   spot:   { obj: 'models/spot.obj',   texture: 'models/spot_texture.png' },
-  teapot: { obj: 'models/teapot.obj', texture: 'models/bricks.png' }
+  teapot: { obj: 'models/teapot.obj' }
 };
 
 // Must match the layout(location = N) numbers in shaders/basic.vert.
@@ -27,6 +27,19 @@ const ATTRIB = { position: 0, normal: 1, texCoord: 2 };
 
 const BACKGROUND_COLOR = [0.15, 0.15, 0.17, 1.0];
 const FALLBACK_COLOR = [1.0, 0.0, 1.0]; // magenta = "no texture coordinates"
+const DIRECTIONAL_LIGHT = {
+  direction: [-0.45, 0.8, 0.55],
+  color: [1.0, 0.84, 0.72],
+  intensity: 0.75,
+};
+const POINT_LIGHT = {
+  position: [1.8, 2.2, 2.4],
+  color: [0.55, 0.78, 1.0],
+  intensity: 1.8,
+};
+const AMBIENT_LIGHT = [0.2, 0.22, 0.25];
+const MATERIAL_SPECULAR = [0.12, 0.12, 0.12];
+const MATERIAL_SHININESS = 96;
 const FIELD_OF_VIEW = (45 * Math.PI) / 180;
 
 // A float has about 7 significant digits. If time grew forever, animations in
@@ -42,6 +55,7 @@ let uniforms;        // uniform locations, by name
 let camera;          // OrbitCamera from helpers.js
 let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
 let latestLoadId = 0;    // see loadModel()
+let lightingEnabled = true;
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -68,7 +82,10 @@ async function main() {
   uniforms = getUniforms(gl, program, [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
     'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime',
-    // TODO (lighting): add the names of your light and material uniforms here.
+    'uCameraPosition', 'uDirectionalLightDirection', 'uDirectionalLightColor',
+    'uDirectionalLightIntensity', 'uPointLightPosition', 'uPointLightColor',
+    'uPointLightIntensity', 'uAmbientLight', 'uMaterialSpecular', 'uShininess',
+    'uLightingEnabled',
   ]);
 
   camera = new OrbitCamera(canvas);
@@ -77,11 +94,23 @@ async function main() {
   // file AND its texture image have both arrived, so render() never runs
   // with a missing texture (the classic "black model" bug).
   const modelSelect = document.getElementById('model-select');
+  const levelSelect = document.getElementById('level-select');
+  lightingEnabled = levelSelect.value !== '0';
   await loadModel(modelSelect.value);
 
   // Step 3: hook up the page controls.
   modelSelect.addEventListener('change', () => {
     loadModel(modelSelect.value).catch(showError);
+  });
+  levelSelect.addEventListener('change', () => {
+    lightingEnabled = levelSelect.value !== '0';
+    if (modelSelect.value === 'teapot') {
+      if (currentModel && currentModel.name === 'teapot') {
+        loadModelTexture('teapot').catch(showError);
+      } else {
+        loadModel('teapot').catch(showError);
+      }
+    }
   });
   document.getElementById('reset-view').addEventListener('click', () => camera.reset());
 
@@ -108,12 +137,12 @@ async function loadModel(name) {
   // Start both downloads at once and wait for both to finish.
   const [objText, image] = await Promise.all([
     loadText(files.obj),
-    loadImage(files.texture),
+    loadImage(getTexturePath(name)),
   ]);
   if (loadId !== latestLoadId) return; // a newer loadModel() call took over
 
   const mesh = parseOBJ(objText);
-  const newModel = uploadModel(mesh, image);
+  const newModel = uploadModel(mesh, image, name);
 
   // Swap in the new model only now that it is complete. Until this line,
   // render() keeps drawing the previous one.
@@ -126,8 +155,33 @@ async function loadModel(name) {
   setStatus(`${name}: ${triangles.toLocaleString()} triangles, ${vertices.toLocaleString()} vertices`);
 }
 
+function getTexturePath(name) {
+  if (name === 'teapot') {
+    return document.getElementById('level-select').value === '0'
+      ? 'models/bricks.png'
+      : 'fabrics.png';
+  }
+  return MODELS[name].texture;
+}
+
+async function loadModelTexture(name) {
+  const loadId = ++latestLoadId;
+  setStatus(`Loading ${name} texture…`);
+
+  const image = await loadImage(getTexturePath(name));
+  if (loadId !== latestLoadId || !currentModel || currentModel.name !== name) return;
+
+  const texture = createTexture(gl, image);
+  gl.deleteTexture(currentModel.texture);
+  currentModel.texture = texture;
+  setStatus(
+    `${name}: ${currentModel.triangleCount.toLocaleString()} triangles, ` +
+    `${currentModel.vertexCount.toLocaleString()} vertices`
+  );
+}
+
 /** Copy mesh data and the texture image into GPU memory. */
-function uploadModel(mesh, image) {
+function uploadModel(mesh, image, name) {
   // A vertex array object (VAO) records which buffers feed which attributes,
   // so drawing later only needs gl.bindVertexArray(vao).
   const vao = gl.createVertexArray();
@@ -141,9 +195,12 @@ function uploadModel(mesh, image) {
   gl.bindVertexArray(null);
 
   return {
+    name,
     vao,
     buffers,
     indexCount: mesh.indices.length,
+    triangleCount: mesh.indices.length / 3,
+    vertexCount: mesh.positions.length / 3,
     texture: createTexture(gl, image),
     hasUVs: mesh.hasUVs,
   };
@@ -189,6 +246,20 @@ function render(timeMs) {
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
   gl.uniformMatrix3fv(uniforms.uNormalMatrix, false, normalMatrix);
   gl.uniform1f(uniforms.uTime, (timeMs / 1000) % TIME_WRAP_SECONDS);
+
+  // --- Phong lighting ---
+  gl.uniform3fv(uniforms.uCameraPosition, camera.getPosition());
+  gl.uniform3fv(uniforms.uDirectionalLightDirection, DIRECTIONAL_LIGHT.direction);
+  gl.uniform3fv(uniforms.uDirectionalLightColor, DIRECTIONAL_LIGHT.color);
+  gl.uniform1f(uniforms.uDirectionalLightIntensity, DIRECTIONAL_LIGHT.intensity);
+  gl.uniform3fv(uniforms.uPointLightPosition, POINT_LIGHT.position);
+  gl.uniform3fv(uniforms.uPointLightColor, POINT_LIGHT.color);
+  gl.uniform1f(uniforms.uPointLightIntensity, POINT_LIGHT.intensity);
+  gl.uniform3fv(uniforms.uAmbientLight, AMBIENT_LIGHT);
+  gl.uniform3fv(uniforms.uMaterialSpecular, MATERIAL_SPECULAR);
+  gl.uniform1f(uniforms.uShininess, MATERIAL_SHININESS);
+
+  gl.uniform1i(uniforms.uLightingEnabled, lightingEnabled ? 1 : 0);
 
   // --- Texture ---
   gl.activeTexture(gl.TEXTURE0);
