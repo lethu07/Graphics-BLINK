@@ -18,7 +18,7 @@ const { mat3, mat4 } = glMatrix;
 
 // Each entry in the model dropdown (index.html) must have a matching key here.
 const MODELS = {
-  spot:   { obj: 'models/spot.obj',   texture: 'models/spot_texture.png' },
+  spot: { obj: 'models/spot.obj', texture: 'models/spot_texture.png' },
   teapot: { obj: 'models/teapot.obj' }
 };
 
@@ -39,7 +39,7 @@ const POINT_LIGHT = {
 };
 const AMBIENT_LIGHT = [0.2, 0.22, 0.25];
 const MATERIAL_SPECULAR = [0.12, 0.12, 0.12];
-const MATERIAL_SHININESS = 96;
+let materialShininess = 96;
 const FIELD_OF_VIEW = (45 * Math.PI) / 180;
 
 // A float has about 7 significant digits. If time grew forever, animations in
@@ -95,7 +95,10 @@ async function main() {
   // with a missing texture (the classic "black model" bug).
   const modelSelect = document.getElementById('model-select');
   const levelSelect = document.getElementById('level-select');
+  const lightControls = document.getElementById('light-controls');
+  let currentLevel = levelSelect.value;
   lightingEnabled = levelSelect.value !== '0';
+  lightControls.hidden = currentLevel !== '2';
   await loadModel(modelSelect.value);
 
   // Step 3: hook up the page controls.
@@ -103,8 +106,15 @@ async function main() {
     loadModel(modelSelect.value).catch(showError);
   });
   levelSelect.addEventListener('change', () => {
-    lightingEnabled = levelSelect.value !== '0';
-    if (modelSelect.value === 'teapot') {
+    const previousLevel = currentLevel;
+    currentLevel = levelSelect.value;
+    lightingEnabled = currentLevel !== '0';
+    lightControls.hidden = currentLevel !== '2';
+
+    // reload or swap teapot texture only when crossing between level 0 and levels 1/2
+    // because the teapot has bricks for level 0 and fabrics for levels 1/2
+    const textureChanged = (previousLevel === '0') !== (currentLevel === '0');
+    if (textureChanged && modelSelect.value === 'teapot') {
       if (currentModel && currentModel.name === 'teapot') {
         loadModelTexture('teapot').catch(showError);
       } else {
@@ -112,12 +122,29 @@ async function main() {
       }
     }
   });
+  bindVectorControls('point-light', POINT_LIGHT.position);
+  bindVectorControls('directional-light', DIRECTIONAL_LIGHT.direction);
+  const shininessInput = document.getElementById('material-shininess');
+  const shininessOutput = document.getElementById('material-shininess-value');
+  shininessInput.addEventListener('input', () => {
+    materialShininess = Number(shininessInput.value);
+    shininessOutput.value = String(materialShininess);
+  });
   document.getElementById('reset-view').addEventListener('click', () => camera.reset());
-
-  // TODO (UI controls): connect your light controls in index.html here.
 
   // Step 4: everything is ready, so start drawing.
   requestAnimationFrame(render);
+}
+
+function bindVectorControls(idPrefix, vector) {
+  ['x', 'y', 'z'].forEach((axis, index) => {
+    const input = document.getElementById(`${idPrefix}-${axis}`);
+    const output = document.getElementById(`${idPrefix}-${axis}-value`);
+    input.addEventListener('input', () => {
+      vector[index] = Number(input.value);
+      output.value = vector[index].toFixed(2);
+    });
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -257,7 +284,7 @@ function render(timeMs) {
   gl.uniform1f(uniforms.uPointLightIntensity, POINT_LIGHT.intensity);
   gl.uniform3fv(uniforms.uAmbientLight, AMBIENT_LIGHT);
   gl.uniform3fv(uniforms.uMaterialSpecular, MATERIAL_SPECULAR);
-  gl.uniform1f(uniforms.uShininess, MATERIAL_SHININESS);
+  gl.uniform1f(uniforms.uShininess, materialShininess);
 
   gl.uniform1i(uniforms.uLightingEnabled, lightingEnabled ? 1 : 0);
 
@@ -267,9 +294,6 @@ function render(timeMs) {
   gl.uniform1i(uniforms.uTexture, 0); // the sampler reads from texture unit 0
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
-
-  // TODO (lighting): send light and material values to the shaders here,
-  // e.g. the camera position from camera.getPosition().
 
   // TODO (artistic): update any values that change over time here.
 

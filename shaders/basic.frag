@@ -40,7 +40,10 @@ void main() {
   vec3 color = baseColor * uAmbientLight;
 
   // Direction points from the surface toward the directional light.
-  vec3 directionalDirection = normalize(uDirectionalLightDirection);
+  float directionLength = length(uDirectionalLightDirection);
+  vec3 directionalDirection = directionLength > 0.0001
+    ? uDirectionalLightDirection / directionLength
+    : vec3(0.0, 1.0, 0.0);
   float directionalDiffuse = max(dot(normal, directionalDirection), 0.0);
   vec3 directionalReflection = reflect(-directionalDirection, normal);
   float directionalSpecular = directionalDiffuse > 0.0

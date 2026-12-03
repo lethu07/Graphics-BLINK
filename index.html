@@ -29,6 +29,8 @@
       left: 12px;
       padding: 10px 12px;
       min-width: 220px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
       background: rgba(0, 0, 0, 0.55);
       border-radius: 6px;
     }
@@ -53,6 +55,45 @@
 
     #panel .credits a {
       color: #9cf;
+    }
+
+    #light-controls {
+      margin-top: 10px;
+    }
+
+    #light-controls summary {
+      cursor: pointer;
+      margin-bottom: 6px;
+    }
+
+    #light-controls fieldset {
+      margin: 6px 0;
+      padding: 6px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+    }
+
+    #light-controls legend {
+      padding: 0 4px;
+      font-size: 12px;
+    }
+
+    #light-controls .slider-control {
+      display: grid;
+      grid-template-columns: 54px minmax(80px, 1fr) 42px;
+      align-items: center;
+      gap: 6px;
+      margin: 3px 0;
+    }
+
+    #light-controls input[type="range"] {
+      width: 100%;
+      min-width: 0;
+    }
+
+    #light-controls output {
+      text-align: right;
+      font: 12px ui-monospace, monospace;
     }
 
     #status {
@@ -93,6 +134,7 @@
       <select id="level-select">
         <option value="0">Level 0: teapot bricks, no lighting</option>
         <option value="1" selected>Level 1: teapot fabric + Phong lighting</option>
+        <option value="2">Level 2: adjustable Phong lighting</option>
       </select>
     </label>
     <button id="reset-view" type="button">Reset view</button>
@@ -107,7 +149,53 @@
       (Cem Yuksel); Martin Newell's 1975 Utah teapot.
     </div>
 
-    <!-- TODO (UI controls): add inputs for your light settings here. -->
+    <details id="light-controls" hidden>
+      <summary>Level 2: Light &amp; Material Controls</summary>
+      <fieldset>
+        <legend>Point light position</legend>
+        <label class="slider-control">
+          <span>X</span>
+          <input id="point-light-x" type="range" min="-4" max="4" step="0.1" value="1.8">
+          <output id="point-light-x-value">1.80</output>
+        </label>
+        <label class="slider-control">
+          <span>Y</span>
+          <input id="point-light-y" type="range" min="-4" max="4" step="0.1" value="2.2">
+          <output id="point-light-y-value">2.20</output>
+        </label>
+        <label class="slider-control">
+          <span>Z</span>
+          <input id="point-light-z" type="range" min="-4" max="4" step="0.1" value="2.4">
+          <output id="point-light-z-value">2.40</output>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Directional light vector</legend>
+        <label class="slider-control">
+          <span>X</span>
+          <input id="directional-light-x" type="range" min="-1" max="1" step="0.01" value="-0.45">
+          <output id="directional-light-x-value">-0.45</output>
+        </label>
+        <label class="slider-control">
+          <span>Y</span>
+          <input id="directional-light-y" type="range" min="-1" max="1" step="0.01" value="0.8">
+          <output id="directional-light-y-value">0.80</output>
+        </label>
+        <label class="slider-control">
+          <span>Z</span>
+          <input id="directional-light-z" type="range" min="-1" max="1" step="0.01" value="0.55">
+          <output id="directional-light-z-value">0.55</output>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Material shininess exponent</legend>
+        <label class="slider-control">
+          <span>Power</span>
+          <input id="material-shininess" type="range" min="4" max="128" step="1" value="96">
+          <output id="material-shininess-value">96</output>
+        </label>
+      </fieldset>
+    </details>
   </div>
 
   <div id="error" hidden></div>
