@@ -135,6 +135,7 @@
         <option value="0">Level 0: teapot bricks, no lighting</option>
         <option value="1" selected>Level 1: teapot fabric + Phong lighting</option>
         <option value="2">Level 2: adjustable Phong lighting</option>
+        <option value="3">Level 3: recolor white fragments</option>
       </select>
     </label>
     <button id="reset-view" type="button">Reset view</button>
@@ -196,6 +197,13 @@
         </label>
       </fieldset>
     </details>
+
+    <div id="level3-controls" hidden>
+      <label>
+        Recolor near-white fragments
+        <input id="level3-color" type="color" value="#ff3b8d">
+      </label>
+    </div>
   </div>
 
   <div id="error" hidden></div>

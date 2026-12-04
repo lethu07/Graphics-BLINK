@@ -23,7 +23,11 @@ const MODELS = {
 };
 
 // Must match the layout(location = N) numbers in shaders/basic.vert.
-const ATTRIB = { position: 0, normal: 1, texCoord: 2 };
+const ATTRIB = {
+  position: 0,
+  normal: 1,
+  texCoord: 2,
+};
 
 const BACKGROUND_COLOR = [0.15, 0.15, 0.17, 1.0];
 const FALLBACK_COLOR = [1.0, 0.0, 1.0]; // magenta = "no texture coordinates"
@@ -50,12 +54,14 @@ const TIME_WRAP_SECONDS = 1000;
 // State shared between the functions below
 // -----------------------------------------------------------------------------
 let gl;              // the WebGL2 context
-let program;         // the compiled shader program
-let uniforms;        // uniform locations, by name
+let programs;        // base and Level 3 shader programs
+let uniformSets;     // uniform locations for each compiled program
 let camera;          // OrbitCamera from helpers.js
 let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
 let latestLoadId = 0;    // see loadModel()
 let lightingEnabled = true;
+let level3Color = [1.0, 0.23, 0.55];
+let currentLevel = '1';
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -74,19 +80,31 @@ async function main() {
 
   // Step 1: load both shader files *at the same time*, then wait for both.
   // Promise.all resolves when every promise in the list has resolved.
-  const [vertexSource, fragmentSource] = await Promise.all([
+  const [vertexSource, fragmentSources] = await Promise.all([
     loadText('shaders/basic.vert'),
-    loadText('shaders/basic.frag'),
+    Promise.all([
+      loadText('shaders/basic.frag'),
+      loadText('shaders/level3-white.frag'),
+    ]),
   ]);
-  program = createProgram(gl, vertexSource, fragmentSource);
-  uniforms = getUniforms(gl, program, [
+  programs = Object.fromEntries(
+    ['base', 'white'].map((name, index) => [
+      name, createProgram(gl, vertexSource, fragmentSources[index]),
+    ])
+  );
+  const uniformNames = [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
     'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime',
     'uCameraPosition', 'uDirectionalLightDirection', 'uDirectionalLightColor',
     'uDirectionalLightIntensity', 'uPointLightPosition', 'uPointLightColor',
     'uPointLightIntensity', 'uAmbientLight', 'uMaterialSpecular', 'uShininess',
-    'uLightingEnabled',
-  ]);
+    'uLightingEnabled', 'uReplacementColor',
+  ];
+  uniformSets = Object.fromEntries(
+    Object.entries(programs).map(([name, activeProgram]) => [
+      name, getUniforms(gl, activeProgram, uniformNames),
+    ])
+  );
 
   camera = new OrbitCamera(canvas);
 
@@ -96,9 +114,13 @@ async function main() {
   const modelSelect = document.getElementById('model-select');
   const levelSelect = document.getElementById('level-select');
   const lightControls = document.getElementById('light-controls');
-  let currentLevel = levelSelect.value;
-  lightingEnabled = levelSelect.value !== '0';
+  const level3Controls = document.getElementById('level3-controls');
+  const level3ColorInput = document.getElementById('level3-color');
+  currentLevel = levelSelect.value;
+  lightingEnabled = currentLevel !== '0';
   lightControls.hidden = currentLevel !== '2';
+  level3Controls.hidden = currentLevel !== '3';
+  level3Color = hexColorToRgb(level3ColorInput.value);
   await loadModel(modelSelect.value);
 
   // Step 3: hook up the page controls.
@@ -110,9 +132,10 @@ async function main() {
     currentLevel = levelSelect.value;
     lightingEnabled = currentLevel !== '0';
     lightControls.hidden = currentLevel !== '2';
+    level3Controls.hidden = currentLevel !== '3';
 
-    // reload or swap teapot texture only when crossing between level 0 and levels 1/2
-    // because the teapot has bricks for level 0 and fabrics for levels 1/2
+    // reload or swap teapot texture only when crossing between level 0 and levels 1 through 3
+    // because the teapot has bricks for level 0 and fabric for upper levels
     const textureChanged = (previousLevel === '0') !== (currentLevel === '0');
     if (textureChanged && modelSelect.value === 'teapot') {
       if (currentModel && currentModel.name === 'teapot') {
@@ -121,6 +144,9 @@ async function main() {
         loadModel('teapot').catch(showError);
       }
     }
+  });
+  level3ColorInput.addEventListener('input', () => {
+    level3Color = hexColorToRgb(level3ColorInput.value);
   });
   bindVectorControls('point-light', POINT_LIGHT.position);
   bindVectorControls('directional-light', DIRECTIONAL_LIGHT.direction);
@@ -134,6 +160,12 @@ async function main() {
 
   // Step 4: everything is ready, so start drawing.
   requestAnimationFrame(render);
+}
+
+function hexColorToRgb(hex) {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!match) throw new Error(`Invalid Level 3 color "${hex}".`);
+  return [1, 2, 3].map((index) => parseInt(match[index], 16) / 255);
 }
 
 function bindVectorControls(idPrefix, vector) {
@@ -267,7 +299,9 @@ function render(timeMs) {
   // perpendicular to the surface under non-uniform scaling.
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
 
-  gl.useProgram(program);
+  const activeProgramName = currentLevel === '3' ? 'white' : 'base';
+  const uniforms = uniformSets[activeProgramName];
+  gl.useProgram(programs[activeProgramName]);
   gl.uniformMatrix4fv(uniforms.uModel, false, model);
   gl.uniformMatrix4fv(uniforms.uView, false, view);
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
@@ -287,6 +321,9 @@ function render(timeMs) {
   gl.uniform1f(uniforms.uShininess, materialShininess);
 
   gl.uniform1i(uniforms.uLightingEnabled, lightingEnabled ? 1 : 0);
+  if (activeProgramName === 'white') {
+    gl.uniform3fv(uniforms.uReplacementColor, level3Color);
+  }
 
   // --- Texture ---
   gl.activeTexture(gl.TEXTURE0);
