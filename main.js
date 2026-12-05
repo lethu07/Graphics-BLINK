@@ -234,7 +234,7 @@ function getTexturePath(name) {
   if (name === 'teapot') {
     return document.getElementById('level-select').value === '0'
       ? 'models/bricks.png'
-      : 'fabrics.png';
+      : 'models/fabrics.png';
   }
   return MODELS[name].texture;
 }
