@@ -53,9 +53,9 @@ project is implemented as an original WebGL shader effect.
   ![pot3](demo/pot3.jpeg)
 - **Level 4 - Click shockwave:** Clicking the canvas triggers a bright,
   expanding cyan ring that fades as it moves outward. The model still keeps its
-  standard lighting beneath.
-  https://github.com/user-attachments/assets/943b1edf-9081-492a-8b3b-a2877b9e4761
-  https://github.com/user-attachments/assets/6a59df4c-e846-40a6-af26-1772284d77de
+  standard lighting beneath.   
+  https://github.com/user-attachments/assets/943b1edf-9081-492a-8b3b-a2877b9e4761   
+  https://github.com/user-attachments/assets/6a59df4c-e846-40a6-af26-1772284d77de   
 
 ## Implementation
 
