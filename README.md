@@ -3,8 +3,8 @@
 - **Author:** Thu Le
 - **Course:** Computer Graphics I
 - **Source code:** [github.com/lethu07/Graphics-BLINK](https://github.com/lethu07/Graphics-BLINK)  
-- **Live application:** 
-- **Demo video:** 
+- **Live application:** [lethu07.github.io/Graphics-BLINK/](https://lethu07.github.io/Graphics-BLINK/)  
+- **Demo video:** [youtu.be/j9omi48HoTU](https://youtu.be/j9omi48HoTU)
 
 ## Design plan
 
@@ -36,21 +36,26 @@ project is implemented as an original WebGL shader effect.
 
 - **Level 0 - Textured model:** Draws the model without lighting. The teapot
   uses the brick texture.
-  `screenshots/level0.jpeg`
+  ![cow0](demo/cow0.jpeg)
+  ![pot0](demo/pot0.jpeg)
 - **Level 1 - Phong lighting:** Combines the model texture with ambient,
   directional, and point-light shading. The teapot
   uses the fabric texture.
-  `screenshots/level1.jpeg`
+  ![cow1](demo/cow1.jpeg)
+  ![pot1](demo/pot1.jpeg)
 - **Level 2 - Lighting controls:** User can adjust the point-light position,
   directional-light vector, and material shininess.
-  `screenshots/level2.jpeg`
+  ![cow2](demo/cow2.jpeg)
+  ![pot2](demo/pot2.jpeg)
 - **Level 3 - Fragment recoloring:** User can replaces near-white parts of the model
   with a different color.
-  `screenshots/level3.jpeg`
+  ![cow3](demo/cow3.jpeg)
+  ![pot3](demo/pot3.jpeg)
 - **Level 4 - Click shockwave:** Clicking the canvas triggers a bright,
   expanding cyan ring that fades as it moves outward. The model still keeps its
   standard lighting beneath.
-  `screenshots/level4.jpeg`
+  https://github.com/user-attachments/assets/943b1edf-9081-492a-8b3b-a2877b9e4761
+  https://github.com/user-attachments/assets/6a59df4c-e846-40a6-af26-1772284d77de
 
 ## Implementation
 
