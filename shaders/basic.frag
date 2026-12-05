@@ -10,7 +10,11 @@ in vec3 vWorldPosition;
 uniform sampler2D uTexture;
 uniform bool uHasTexture;     // false if the model has no texture coordinates
 uniform vec3 uFallbackColor;  // used when uHasTexture is false
-uniform float uTime;          // seconds, wraps around every 1000 s (see main.js)
+uniform float uTime;          // seconds since the page loaded
+uniform float uClickTime;
+uniform vec2 uClickPos;
+uniform vec2 uViewportSize;
+uniform int uLevel;
 uniform vec3 uCameraPosition;
 uniform vec3 uDirectionalLightDirection;
 uniform vec3 uDirectionalLightColor;
@@ -67,6 +71,22 @@ void main() {
   vec3 pointRadiance = pointAttenuation * uPointLightIntensity * uPointLightColor;
   color += baseColor * pointRadiance * pointDiffuse;
   color += uMaterialSpecular * pointRadiance * pointSpecular;
+
+  if (uLevel == 4) {
+    float pulseAge = uTime - uClickTime;
+    if (pulseAge > 0.0 && pulseAge < 2.5) {
+      float waveRadius = pulseAge * 2.5;
+      // Compare in screen space so the wave starts at the clicked pixel.
+      vec2 fragmentPosition = (gl_FragCoord.xy / uViewportSize) * 2.0 - 1.0;
+      vec2 screenDelta = (fragmentPosition - uClickPos)
+        * vec2(uViewportSize.x / uViewportSize.y, 1.0);
+      float distToClick = length(screenDelta);
+      float ring = 1.0 - smoothstep(0.0, 0.08, abs(distToClick - waveRadius));
+      float decay = exp(-pulseAge * 1.6);
+      vec3 neonCyan = vec3(0.0, 1.0, 0.85);
+      color += neonCyan * ring * decay * 2.5;
+    }
+  }
 
   fragColor = vec4(color, 1.0);
 }

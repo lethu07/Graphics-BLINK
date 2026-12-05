@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Project 3: Textured Model Viewer</title>
+  <title>Graphics-BLINK: Textured 3D Model Viewer</title>
   <style>
     html,
     body {
@@ -28,11 +28,29 @@
       top: 12px;
       left: 12px;
       padding: 10px 12px;
-      min-width: 220px;
+      width: min(340px, calc(100vw - 24px));
+      box-sizing: border-box;
       max-height: calc(100vh - 24px);
       overflow-y: auto;
       background: rgba(0, 0, 0, 0.55);
       border-radius: 6px;
+    }
+
+    #panel h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    #panel .project-info {
+      margin: 4px 0 10px;
+      color: #bbb;
+      font-size: 12px;
+    }
+
+    #panel select {
+      width: 100%;
+      box-sizing: border-box;
     }
 
     #panel label {
@@ -102,6 +120,18 @@
       color: #9cf;
     }
 
+    #level4-instructions {
+      margin-top: 10px;
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 4px;
+      font-size: 0.85em;
+    }
+
+    #level4-instructions p {
+      margin: 4px 0 0;
+    }
+
     #error {
       position: absolute;
       inset: 0;
@@ -122,6 +152,8 @@
   <canvas id="canvas"></canvas>
 
   <div id="panel">
+    <h1>Graphics-BLINK</h1>
+    <p class="project-info">Thu Le · WebGL2 project exploring textures, lighting, and interactive effects.</p>
     <label>
       Model
       <select id="model-select">
@@ -132,10 +164,11 @@
     <label>
       Level
       <select id="level-select">
-        <option value="0">Level 0: teapot bricks, no lighting</option>
-        <option value="1" selected>Level 1: teapot fabric + Phong lighting</option>
+        <option value="0" selected>Level 0: teapot bricks, no lighting</option>
+        <option value="1">Level 1: teapot fabric + Phong lighting</option>
         <option value="2">Level 2: adjustable Phong lighting</option>
         <option value="3">Level 3: recolor white fragments</option>
+        <option value="4">Level 4: Click Energy Shockwave</option>
       </select>
     </label>
     <button id="reset-view" type="button">Reset view</button>
@@ -203,6 +236,13 @@
         Recolor near-white fragments
         <input id="level3-color" type="color" value="#ff3b8d">
       </label>
+    </div>
+    <div id="level4-instructions" hidden>
+      <strong>Level 4 Interactive Controls:</strong>
+      <p>
+        <strong>Click Canvas:</strong> Triggers an expanding neon shockwave across the model surface
+        from the click location.
+      </p>
     </div>
   </div>
 

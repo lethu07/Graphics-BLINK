@@ -1,66 +1,103 @@
-# Project 3 Starter: Textured Model Viewer
+# Graphics-BLINK: Interactive 3D Model Viewer
 
-This starter loads a textured triangle mesh from an OBJ file and draws it with WebGL2,
-with its texture and **no lighting**. You can orbit, pan and zoom with the mouse.
-You will build on it in Project 3.
+- **Author:** Thu Le
+- **Course:** Computer Graphics I
+- **Source code:** [github.com/lethu07/Graphics-BLINK](https://github.com/lethu07/Graphics-BLINK)  
+- **Live application:** 
+- **Demo video:** 
 
-## Running it
+## Design plan
 
-Browsers block pages opened as `file://` from loading other files, so you need a
-local web server. From this folder, run **one** of these:
+The design is an interactive “light and texture show”, inspired by Cincinnati BLINK. 
+The level selector lets viewers move from a simple textured model to lighting
+controls, fragment recoloring, and finally a click-triggered cyan shockwave.
 
-```sh
-python3 -m http.server 8000      # then open http://localhost:8000
-npx http-server -c-1 -p 8000     # needs Node; -c-1 turns off caching
-npm start                        # same as the npx line
-```
+The level 4 shockwave takes inspiration from these visual references:
 
-You can also use your editor's built-in server (WebStorm: right-click `index.html` → Open In → Browser;
-VS Code: the Live Server extension).
+- [Shockwave reference 1](https://www.youtube.com/shorts/R-bKYRFRkzc)
+- [Shockwave reference 2](https://www.youtube.com/watch?v=7GXPUUvH6A4)
 
-After editing a shader, reload the page. If changes don't show up, do a hard reload
-(Cmd+Shift+R / Ctrl+Shift+R).
+These are references for the expanding energy-wave idea; the effect in this
+project is implemented as an original WebGL shader effect.
 
-## Controls
+## Features and controls
 
-| Input | Action |
-|-------|--------|
-| Left-drag | Orbit around the model |
-| Right-drag or Shift-drag | Pan |
-| Mouse wheel | Zoom |
-| R or **Reset view** | Back to the starting view |
-| Model dropdown | Switch between Spot and the teapot |
+| Control | Action |
+| --- | --- |
+| **Model** | Switch between Spot the cow and the Utah teapot. |
+| **Level** | Select one of the visual modes described below. |
+| **Left-drag** | Orbit around the model. |
+| **Right-drag** or **Shift-drag** | Pan the camera. |
+| **Mouse wheel** | Zoom in or out. |
+| **R** or **Reset view** | Restore the starting camera view. |
+| **Canvas click (Level 4)** | Launch an expanding neon-cyan shockwave from the clicked screen position. |
 
-## Files
+### Visual levels
 
-| File | Who edits it | What it does |
-|------|--------------|--------------|
-| `main.js` | **you** | Startup, loading (shows the async sequence), render loop |
-| `shaders/basic.vert` | **you** | Vertex shader: transforms vertices, passes data to the fragment shader |
-| `shaders/basic.frag` | **you** | Fragment shader: currently texture color only |
-| `index.html` | **you** (controls) | Page layout, model dropdown, place for your UI |
-| `obj-loader.js` | provided | OBJ parser: triangulation, de-indexing, normals, centering |
-| `helpers.js` | provided | Shader, buffer and texture helpers; orbit camera |
-| `lib/gl-matrix-min.js` | provided | [gl-matrix](https://glmatrix.net/) 3.4.3 math library |
-| `models/` | provided | Models and textures (see Credits) |
-| `walkthrough.html` | provided | Annotated tour of the code: open http://localhost:8000/walkthrough.html |
-| `code-explorer.html` | provided | The code without comments, explained in a side panel: http://localhost:8000/code-explorer.html |
+- **Level 0 - Textured model:** Draws the model without lighting. The teapot
+  uses the brick texture.
+  `screenshots/level0.jpeg`
+- **Level 1 - Phong lighting:** Combines the model texture with ambient,
+  directional, and point-light shading. The teapot
+  uses the fabric texture.
+  `screenshots/level1.jpeg`
+- **Level 2 - Lighting controls:** User can adjust the point-light position,
+  directional-light vector, and material shininess.
+  `screenshots/level2.jpeg`
+- **Level 3 - Fragment recoloring:** User can replaces near-white parts of the model
+  with a different color.
+  `screenshots/level3.jpeg`
+- **Level 4 - Click shockwave:** Clicking the canvas triggers a bright,
+  expanding cyan ring that fades as it moves outward. The model still keeps its
+  standard lighting beneath.
+  `screenshots/level4.jpeg`
 
-Places where your work goes are marked with `TODO` comments, labeled by topic:
-`TODO (lighting)`, `TODO (UI controls)`, `TODO (artistic)`. Search for `TODO` to find them all.
+## Implementation
 
-## Troubleshooting
+### 1. Geometry & Viewing Pipeline (Level 0)
+* **Mesh & Texture Loading**: Models are parsed into vertex positions, texture coordinates ($uv$), and surface normals. Image textures are loaded asynchronously and sampled using `gl.LINEAR`).
+* **Pinhole Camera & Transformations**: Vertices pass through the standard coordinate pipeline:
+  $$\text{Model Space} \rightarrow \text{World Space} \rightarrow \text{View Space} \rightarrow \text{Clip Space}$$
+  The perspective matrix simulates a **pinhole camera** (making distant objects appear smaller), while an interactive **Orbit Camera** lets users orbit, pan, and zoom around the model in real time.
 
-- **A red error box appears**: read it first; it usually names the file or shader line at fault.
-  More detail is in the browser console (F12, or Cmd+Option+J / Ctrl+Shift+J).
-- **"Could not fetch …"**: you probably opened the page as `file://`. Use a local server (above).
-- **The model is magenta**: the model has no texture coordinates, so the fallback color is used.
+
+### 2. Phong Lighting & Shading (Level 1)
+* **Normal Matrix**: Surface normals are transformed using the model matrix's rotational component to ensure lighting stays accurate under rotation and scaling.
+* **Phong Illumination Model**:
+  - **Ambient**: Baseline light ensuring shadowed faces don't turn completely black.
+  - **Directional Diffuse**: Lambertian reflection based on the light angle relative to the surface normal ($\mathbf{N} \cdot \mathbf{L}$), scaled by texture colors.
+  - **Specular Highlights**: Untinted glossy reflections based on view angle and reflection direction ($\mathbf{R} \cdot \mathbf{V}$).
+  - **Point Light Attenuation**: Local point light brightness smoothly falls off over distance.
+
+
+### 3. Dynamic Lighting Controls (Level 2)
+Sliders send  values to GPU uniforms without recompiling shaders:
+* **Light Vectors**: Interactively reposition directional light vectors and point light 3D coordinates.
+* **Shininess Exponent ($\alpha$)**: Controls highlight sharpness.
+
+
+### 4. White Fragments Recoloring (Level 3)
+Swapping to a dedicated fragment shader (`level3-white.frag`):
+* **Bright Thresholding**: Calculates average pixel brightness to isolate bright regions (such as patterns on the teapot or white patches on the cow).
+* **Targeted Recoloring**: Blends these bright fragments with a user-selected color from an HTML color picker while leaving darker regions untouched.
+
+
+### 5. Interactive Click Shockwave (Level 4)
+* **Screen-Space Alignment**: Canvas click locations are converted into normalized screen space ($[-1, 1]$) to ensure the wave origin matches where the user clicked regardless of camera angle.
+* **Procedural wave**: The fragment shader tracks time elapsed since the click and expand a radial wave outward across the 3D surface with a ring and exponential time decay ($e^{-k \Delta t}$) to produce a ripple effect.
+
+
+## Future work
+
+- Allow user to upload an image and use it to change the texture of the objects
+- Make the lighting audio-reactive to music/ user's live microphone input
+
+## AI use
+
+I mainly used AI to better understand graphics concepts and debug issues. I also used it to refine the Level 4 shockwave, and fix the click-position offset. I am responsible for the final code and documentation.
 
 ## Credits
 
-- **Spot** (`spot.obj`, `spot_texture.png`): by Keenan Crane, released into the public domain.
-  From [Keenan's 3D Model Repository](https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/).
-- **Utah teapot** (`teapot.obj`) and **brick texture** (`bricks.png`): from the University of Utah
-  [CS 4600](https://graphics.cs.utah.edu/courses/cs4600/fall2026/?prj=4) Project 4 materials
-  (Cem Yuksel). The teapot is Martin Newell's 1975 Utah teapot.
-- **gl-matrix**: Brandon Jones and Colin MacKenzie IV, MIT license (see the header of `lib/gl-matrix-min.js`).
+- **Spot the cow:** Keenan Crane, public domain; [Keenan Crane's Model Repository](https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/).
+- **Utah teapot and brick texture:** University of Utah CS 4600 materials (Cem Yuksel); the teapot was created by Martin Newell in 1975.
+- **gl-matrix:** Brandon Jones and Colin MacKenzie IV, MIT license.

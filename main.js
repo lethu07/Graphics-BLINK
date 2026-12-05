@@ -48,7 +48,10 @@ const FIELD_OF_VIEW = (45 * Math.PI) / 180;
 
 // A float has about 7 significant digits. If time grew forever, animations in
 // the shader would get choppy after a few hours, so we wrap it around instead.
-const TIME_WRAP_SECONDS = 1000;
+// const TIME_WRAP_SECONDS = 1000;
+// change time_wrap_seconds to use lastclicktime and clickworldpos in level 4 to avoid edge cases
+// where the click time is too far in the past and the click world position is no longer relevant.
+// This will ensure that the click effect is always visible for a reasonable amount of time after the click event.
 
 // -----------------------------------------------------------------------------
 // State shared between the functions below
@@ -59,9 +62,10 @@ let uniformSets;     // uniform locations for each compiled program
 let camera;          // OrbitCamera from helpers.js
 let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
 let latestLoadId = 0;    // see loadModel()
-let lightingEnabled = true;
 let level3Color = [1.0, 0.23, 0.55];
-let currentLevel = '1';
+let currentLevel = '0';
+let lastClickTime = -100.0;
+let clickScreenPos = [0.0, 0.0];
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -75,6 +79,16 @@ async function main() {
   const canvas = document.getElementById('canvas');
   gl = getWebGL2Context(canvas);
   gl.enable(gl.DEPTH_TEST);
+  canvas.addEventListener('click', (event) => {
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.width === 0 || bounds.height === 0) return;
+
+    clickScreenPos = [
+      ((event.clientX - bounds.left) / bounds.width) * 2.0 - 1.0,
+      1.0 - ((event.clientY - bounds.top) / bounds.height) * 2.0,
+    ];
+    lastClickTime = performance.now() / 1000.0;
+  });
   // Back-face culling stays OFF: the teapot has open edges (around the lid and
   // spout), and culling would make the inside of those openings disappear.
 
@@ -98,7 +112,8 @@ async function main() {
     'uCameraPosition', 'uDirectionalLightDirection', 'uDirectionalLightColor',
     'uDirectionalLightIntensity', 'uPointLightPosition', 'uPointLightColor',
     'uPointLightIntensity', 'uAmbientLight', 'uMaterialSpecular', 'uShininess',
-    'uLightingEnabled', 'uReplacementColor',
+    'uLightingEnabled', 'uReplacementColor', 'uClickTime', 'uClickPos',
+    'uViewportSize', 'uLevel',
   ];
   uniformSets = Object.fromEntries(
     Object.entries(programs).map(([name, activeProgram]) => [
@@ -115,11 +130,12 @@ async function main() {
   const levelSelect = document.getElementById('level-select');
   const lightControls = document.getElementById('light-controls');
   const level3Controls = document.getElementById('level3-controls');
+  const level4Instructions = document.getElementById('level4-instructions');
   const level3ColorInput = document.getElementById('level3-color');
   currentLevel = levelSelect.value;
-  lightingEnabled = currentLevel !== '0';
   lightControls.hidden = currentLevel !== '2';
   level3Controls.hidden = currentLevel !== '3';
+  level4Instructions.hidden = currentLevel !== '4';
   level3Color = hexColorToRgb(level3ColorInput.value);
   await loadModel(modelSelect.value);
 
@@ -130,9 +146,9 @@ async function main() {
   levelSelect.addEventListener('change', () => {
     const previousLevel = currentLevel;
     currentLevel = levelSelect.value;
-    lightingEnabled = currentLevel !== '0';
     lightControls.hidden = currentLevel !== '2';
     level3Controls.hidden = currentLevel !== '3';
+    level4Instructions.hidden = currentLevel !== '4';
 
     // reload or swap teapot texture only when crossing between level 0 and levels 1 through 3
     // because the teapot has bricks for level 0 and fabric for upper levels
@@ -306,7 +322,12 @@ function render(timeMs) {
   gl.uniformMatrix4fv(uniforms.uView, false, view);
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
   gl.uniformMatrix3fv(uniforms.uNormalMatrix, false, normalMatrix);
-  gl.uniform1f(uniforms.uTime, (timeMs / 1000) % TIME_WRAP_SECONDS);
+  gl.uniform1f(uniforms.uTime, timeMs / 1000); // removing %TIME_WRAP_SECONDS to avoid edge cases
+  // Keep shader time and click timestamps on the same unwrapped clock.
+  gl.uniform1f(uniforms.uClickTime, lastClickTime);
+  gl.uniform2fv(uniforms.uClickPos, clickScreenPos);
+  gl.uniform2f(uniforms.uViewportSize, gl.canvas.width, gl.canvas.height);
+  gl.uniform1i(uniforms.uLevel, Number(currentLevel));
 
   // --- Phong lighting ---
   gl.uniform3fv(uniforms.uCameraPosition, camera.getPosition());
@@ -320,7 +341,7 @@ function render(timeMs) {
   gl.uniform3fv(uniforms.uMaterialSpecular, MATERIAL_SPECULAR);
   gl.uniform1f(uniforms.uShininess, materialShininess);
 
-  gl.uniform1i(uniforms.uLightingEnabled, lightingEnabled ? 1 : 0);
+  gl.uniform1i(uniforms.uLightingEnabled, currentLevel === '0' ? 0 : 1);
   if (activeProgramName === 'white') {
     gl.uniform3fv(uniforms.uReplacementColor, level3Color);
   }
@@ -331,8 +352,6 @@ function render(timeMs) {
   gl.uniform1i(uniforms.uTexture, 0); // the sampler reads from texture unit 0
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
-
-  // TODO (artistic): update any values that change over time here.
 
   // --- Draw ---
   gl.bindVertexArray(currentModel.vao);
